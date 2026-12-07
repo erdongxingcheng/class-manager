@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家长查询 - 班级管理系统</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:linear-gradient(135deg,#0f766e,#14b8a6); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+.card { background:#fff; border-radius:14px; padding:36px; width:420px; max-width:100%; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+h1 { font-size:20px; text-align:center; margin-bottom:6px; color:#134e4a; }
+.sub { text-align:center; color:#64748b; font-size:13px; margin-bottom:24px; }
+input { width:100%; padding:12px 14px; border:1px solid #e2e8f0; border-radius:8px; font-size:16px; letter-spacing:2px; text-align:center; outline:none; text-transform:uppercase; }
+input:focus { border-color:#14b8a6; }
+button { width:100%; padding:12px; margin-top:14px; background:#0d9488; color:#fff; border:none; border-radius:8px; font-size:15px; cursor:pointer; }
+button:hover { background:#0f766e; }
+.err { color:#dc2626; font-size:13px; text-align:center; margin-top:12px; min-height:18px; }
+.result { margin-top:20px; border-top:1px dashed #e2e8f0; padding-top:18px; }
+.result h2 { font-size:16px; color:#0f766e; margin-bottom:12px; text-align:center; }
+.item { display:flex; justify-content:space-between; padding:8px 4px; border-bottom:1px solid #f1f5f9; font-size:14px; }
+.item .k { color:#64748b; }
+.notice { margin-top:16px; font-size:12px; color:#94a3b8; text-align:center; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>学生信息查询</h1>
+  <div class="sub">请输入班主任提供的 8 位查询码</div>
+  <input id="code" maxlength="8" placeholder="查询码" autocomplete="off">
+  <button onclick="doQuery()">查 询</button>
+  <div class="err" id="err"></div>
+  <div class="result" id="result" style="display:none"></div>
+  <div class="notice">查询码由学校提供，仅能查询您自己孩子的信息。<br>成绩、考勤等更多模块将陆续开放。</div>
+</div>
+<script>
+async function doQuery(){
+  const code = document.getElementById('code').value.trim();
+  const err = document.getElementById('err');
+  const box = document.getElementById('result');
+  err.textContent = '';
+  if(!code){ err.textContent = '请输入查询码'; return; }
+  try{
+    const res = await fetch('/api/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+    const data = await res.json();
+    if(!data.ok){ err.textContent = data.msg || '查询失败'; box.style.display='none'; return; }
+    const s = data.student;
+    let html = '<h2>查询结果</h2>' +
+      item('姓名', s.name) + item('学号', s.student_no) +
+      item('班级', (s.class_grade||'') + ' ' + (s.class_name||'未分班')) +
+      item('班主任', s.head_teacher_name || '—') +
+      item('性别', s.gender || '—') +
+      item('在读状态', s.status) +
+      (s.position ? item('班级职务', s.position) : '');
+    const grades = data.grades || [];
+    if (grades.length) {
+      html += '<h2 style="margin-top:18px;color:#0f766e;font-size:16px">已发布成绩</h2>';
+      grades.forEach((g) => {
+        html += '<div style="margin:10px 0;padding:10px;background:#f0fdf4;border-radius:8px">'
+          + '<div style="font-weight:bold;margin-bottom:6px">' + esc(g.exam) + (g.date ? '（' + esc(g.date) + '）' : '') + '</div>';
+        if (g.scores && g.scores.length) {
+          g.scores.forEach((sc) => { html += '<div class="item"><span class="k">' + esc(sc.subject) + '</span><span>' + (sc.value != null ? sc.value : esc(sc.level || '—')) + '</span></div>'; });
+        } else { html += '<div style="color:#94a3b8;font-size:13px">暂无该生成绩</div>'; }
+        html += '</div>';
+      });
+    }
+    const att = data.attendance || {};
+    const attKeys = Object.keys(att);
+    if (attKeys.length) {
+      html += '<h2 style="margin-top:18px;color:#0f766e;font-size:16px">近30天考勤</h2>';
+      attKeys.forEach((k) => { html += '<div class="item"><span class="k">' + k + '</span><span>' + att[k] + ' 天</span></div>'; });
+    }
+    box.innerHTML = html;
+    box.style.display = 'block';
+  }catch(e){ err.textContent = '网络错误，请稍后重试'; }
+}
+function item(k,v){ return '<div class="item"><span class="k">'+k+'</span><span>'+(v??'—')+'</span></div>'; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+document.getElementById('code').addEventListener('keydown', e=>{ if(e.key==='Enter') doQuery(); });
+</script>
+</body>
+</html>

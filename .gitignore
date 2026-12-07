@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# 虚拟环境（本地按需创建：python -m venv venv）
+venv/
+.venv/
+
+# 运行期数据库：首次启动 app.py 会自动建表并初始化 admin / admin123
+data.db
+data.db-journal
+*.db-wal
+*.db-shm
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
